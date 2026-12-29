@@ -16,7 +16,9 @@ const BAR_COUNT = 6;
     position: fixed;
     inset: 0;
     z-index: 999;
-    display: flex;
+    /* Shown only during a wipe: even when see-through, a full-screen fixed
+       layer stops iOS Safari showing the page behind its bars. */
+    display: none;
     pointer-events: none;
   }
 
@@ -31,6 +33,7 @@ const BAR_COUNT = 6;
 <script>
   import { animate, stagger } from "motion";
 
+  const overlay = document.getElementById("page-transition-overlay")!;
   const bars = Array.from(
     document.querySelectorAll<HTMLElement>("#page-transition-overlay .bar"),
   );
@@ -44,6 +47,7 @@ const BAR_COUNT = 6;
   // Keeping both phases moving in the same direction reads as one
   // continuous upward wipe rather than two separate animations.
   function wipeIn() {
+    overlay.style.display = "flex";
     bars.forEach((bar) => {
       bar.style.transformOrigin = "bottom";
     });
@@ -73,7 +77,8 @@ const BAR_COUNT = 6;
     };
   });
 
-  document.addEventListener("astro:after-swap", () => {
-    wipeOut();
+  document.addEventListener("astro:after-swap", async () => {
+    await wipeOut();
+    overlay.style.display = "";
   });
 </script>

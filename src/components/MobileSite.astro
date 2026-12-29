@@ -1,0 +1,511 @@
+---
+import { getCollection } from "astro:content";
+import { fontData, getImage, Image } from "astro:assets";
+import fujiIcon from "../assets/fuji.png";
+import portrait from "../assets/portrait.webp";
+
+// Running order: neighbours contrast in colour, light and subject. Photos
+// missing from this list are still shown, after the ones that are in it.
+const ORDER =
+  "albania-flag leclerc darumas kayak burj klr-century peacock lekuresi piastri st-pauls daruma-tree fist-bump crocodile osaka-castle plane ms-bowling river shibuya max-lando seagull albania-coast dog whispering-bamboo tower-bridge klr-defend sea-cave aston-vcarb spider tomorr-berat wong dingli-cliff kn-duck plantation hoover windmills nkr".split(
+    " ",
+  );
+// Longest side of the textures the canvas draws.
+const TEXTURE_SIZE = 1080;
+
+const rank = (id: string) => {
+  const index = ORDER.indexOf(id);
+  return index < 0 ? ORDER.length : index;
+};
+const gallery = (await getCollection("gallery")).sort(
+  (a, b) => rank(a.id) - rank(b.id),
+);
+
+const photos = await Promise.all(
+  gallery.map(async ({ id, data }) => {
+    const ratio = data.url.width / data.url.height;
+    const width = Math.min(
+      data.url.width,
+      Math.round(TEXTURE_SIZE * Math.min(1, ratio)),
+    );
+    const { src } = await getImage({ src: data.url, width, format: "webp" });
+    return { id, src, ratio, ...data };
+  }),
+);
+
+const fontFiles = fontData["--font-sans-serif"].flatMap((font) => font.src);
+---
+
+{
+  /* Fetched straight away, so the name doesn't wait on the stylesheet. */
+  fontFiles.map(({ url }) => (
+    <link
+      rel="preload"
+      href={url}
+      as="font"
+      type="font/woff2"
+      media="(max-width: 768px)"
+      crossorigin
+    />
+  ))
+}
+<main
+  class="m-site"
+  id="mobile-site"
+  tabindex="0"
+  aria-label="Photo loop. Scroll, or use the arrow keys."
+>
+  <div class="stage" data-m="stage">
+    <div class="place" data-m="place" aria-hidden="true"></div>
+    <canvas data-m="canvas" aria-hidden="true"></canvas>
+
+    <header class="landing" data-m="landing">
+      <h1><span>Vedeesh</span> <span>Bali</span></h1>
+      <p>
+        Engineer and photographer working across nature, sport, and landscapes.
+      </p>
+    </header>
+
+    <section class="cabin" data-m="cabin">
+      <button
+        type="button"
+        class="window"
+        data-m="window"
+        aria-pressed="false"
+        aria-label="Window shade, close for dark mode"
+      >
+        <span class="well"></span>
+        <span class="pane" data-m="pane">
+          <Image
+            src={portrait}
+            alt="Vedeesh holding a Canon camera up to one eye, in front of a stone wall"
+            width={1000}
+            loading="lazy"
+            draggable="false"
+            data-m="view"
+          />
+          <span class="glass"></span>
+          <span class="shade" data-m="shade"></span>
+        </span>
+      </button>
+    </section>
+
+    <button
+      type="button"
+      class="home"
+      data-m="home"
+      aria-label="Back to the start"
+    >
+      <Image src={fujiIcon} alt="" width={160} height={160} />
+    </button>
+    <div class="caption" data-m="caption" aria-live="polite"></div>
+  </div>
+
+  {
+    /* Read by the canvas engine, by screen readers, and shown as a plain
+      column of photos when WebGL isn't available. */
+  }
+  <ul class="photos" data-m="photos" aria-label="Photographs">
+    {
+      photos.map((p) => (
+        <li
+          data-id={p.id}
+          data-src={p.src}
+          data-ratio={p.ratio}
+          data-title={p.title}
+          data-location={p.location}
+          data-alt={p.alt}
+        >
+          {p.title}, {p.location}. {p.alt}
+        </li>
+      ))
+    }
+  </ul>
+</main>
+
+<style>
+  .m-site {
+    --bg: #f6f6f4;
+    --ink: #111;
+    --open: 0;
+    /* window plastic: light face, dark face, recess, highlight, shade */
+    --w1: #f1f1ee;
+    --w2: #cfd0cc;
+    --w3: #b9bab6;
+    --wl: #fff;
+    --s1: #e4e3de;
+    --s2: #cbcac4;
+    display: none;
+    /* Not position: fixed, which iOS Safari never draws behind its status and
+       address bars. The engine sets --bleed there: extra canvas above and
+       below the screen for those bars to show. */
+    --bleed: 0px;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(100dvh + 2 * var(--bleed));
+    overflow: clip;
+    isolation: isolate;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans-serif), sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (max-width: 768px) {
+    .m-site {
+      display: block;
+    }
+  }
+
+  /* The visible screen. */
+  .stage {
+    position: absolute;
+    top: var(--bleed);
+    left: 0;
+    right: 0;
+    height: 100dvh;
+    container-type: size;
+  }
+
+  .m-site:focus-visible {
+    outline: none;
+  }
+
+  .m-site:focus-visible .stage {
+    outline: 2px solid var(--ink);
+    outline-offset: -4px;
+  }
+
+  h1,
+  p {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  canvas {
+    position: absolute;
+    top: calc(-1 * var(--bleed));
+    left: 0;
+    width: 100%;
+    height: calc(100% + 2 * var(--bleed));
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .place {
+    position: absolute;
+    left: 0;
+    bottom: 14cqh;
+    z-index: 0;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 30cqw;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    text-transform: uppercase;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .landing,
+  .cabin {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: calc(1 - var(--open));
+    will-change: transform;
+  }
+
+  .landing {
+    height: 100cqh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 0 4cqw calc(11cqh + env(safe-area-inset-bottom));
+  }
+
+  .landing h1 {
+    font-size: 22.4cqw;
+    line-height: 0.86;
+    letter-spacing: -0.05em;
+  }
+
+  .landing h1 span {
+    display: block;
+  }
+
+  .landing p {
+    max-width: 78cqw;
+    font-size: max(12px, 3.2cqw);
+    line-height: 1.6;
+    text-transform: uppercase;
+  }
+
+  .home {
+    position: absolute;
+    z-index: 3;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 12px;
+    padding: 6px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .home img {
+    display: block;
+    width: 40px;
+    height: 40px;
+  }
+
+  .caption {
+    position: absolute;
+    z-index: 3;
+    left: 4cqw;
+    right: 4cqw;
+    bottom: calc(5cqh + env(safe-area-inset-bottom));
+    font-size: 15px;
+    line-height: 1.4;
+    opacity: var(--open);
+    pointer-events: none;
+  }
+
+  .caption :global(b) {
+    display: block;
+    font-weight: 600;
+  }
+
+  /* ---------- aeroplane window ---------- */
+  .cabin {
+    /* Close under the tagline, with room to breathe before the photos. */
+    padding: 3cqh 0 28cqh;
+    /* One screen down from the first paint; the engine takes over from here. */
+    transform: translateY(100cqh);
+    display: flex;
+    justify-content: center;
+  }
+
+  .window {
+    position: relative;
+    height: min(68.2cqh, 110cqw);
+    aspect-ratio: 0.72;
+    padding: 0;
+    border: 0;
+    border-radius: 44% / 33%;
+    background: linear-gradient(150deg, var(--w1), var(--w2));
+    box-shadow:
+      0 1px 0 1px var(--wl),
+      0 22px 44px -18px rgba(0, 0, 0, 0.42),
+      inset 0 3px 5px var(--wl),
+      inset 0 -8px 16px rgba(0, 0, 0, 0.14);
+    cursor: grab;
+    pointer-events: auto;
+    -webkit-touch-callout: none;
+    transition: transform 0.16s ease-out;
+  }
+
+  .window:active {
+    transform: scale(0.99);
+    cursor: grabbing;
+  }
+
+  .window:focus-visible,
+  .home:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+
+  .window span {
+    position: absolute;
+    display: block;
+  }
+
+  .window .well {
+    inset: 7.5%;
+    border-radius: 43% / 32%;
+    background: linear-gradient(150deg, var(--w3), var(--w1));
+    box-shadow:
+      inset 0 9px 16px rgba(0, 0, 0, 0.34),
+      inset 0 -3px 5px var(--wl);
+  }
+
+  .window .pane {
+    inset: 15%;
+    border-radius: 42% / 31%;
+    overflow: hidden;
+    background: #0b0c0e;
+    box-shadow:
+      0 0 0 4px #24272b,
+      0 0 0 5.5px var(--wl);
+  }
+
+  .window img {
+    position: absolute;
+    left: 0;
+    top: -14%;
+    width: 100%;
+    height: 128%;
+    object-fit: cover;
+    /* centres the face and camera in the narrow crop */
+    object-position: 58% 50%;
+    will-change: transform;
+  }
+
+  .window .glass {
+    inset: 0;
+    background: linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0.26) 0 17%,
+      transparent 17.4% 25%,
+      rgba(255, 255, 255, 0.13) 25.4% 31%,
+      transparent 31.4%
+    );
+    box-shadow: inset 0 10px 22px rgba(0, 0, 0, 0.42);
+  }
+
+  .window .shade {
+    inset: 0;
+    transform: translateY(-92%);
+    background:
+      repeating-linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.055) 0 1px,
+        transparent 1px 13px
+      ),
+      linear-gradient(180deg, var(--s1), var(--s2));
+    box-shadow: 0 7px 14px rgba(0, 0, 0, 0.45);
+    will-change: transform;
+  }
+
+  .window .shade::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 26px;
+    border-top: 1px solid rgba(0, 0, 0, 0.16);
+    background: linear-gradient(rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.07));
+  }
+
+  .window .shade::after {
+    content: "";
+    position: absolute;
+    left: 31%;
+    right: 31%;
+    bottom: 9px;
+    height: 9px;
+    border-radius: 5px;
+    background: linear-gradient(var(--s2), var(--s1));
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  /* ---------- photo list ---------- */
+  .photos {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    list-style: none;
+  }
+
+  /* No WebGL: an ordinary scrolling page. */
+  .m-site.fallback {
+    height: auto;
+    touch-action: auto;
+  }
+
+  .fallback .stage {
+    position: relative;
+    height: auto;
+    container-type: inline-size;
+  }
+
+  .fallback canvas,
+  .fallback .place {
+    display: none;
+  }
+
+  .fallback .landing,
+  .fallback .cabin {
+    position: relative;
+  }
+
+  .fallback .cabin {
+    transform: none;
+  }
+
+  .fallback .photos {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    padding: 0 4cqw 10cqh;
+    display: grid;
+    gap: 8cqh;
+    font-size: 14px;
+  }
+
+  .fallback .photos :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 8px;
+  }
+</style>
+
+<style is:global>
+  @media (max-width: 768px) {
+    /* iOS Safari colours its bars from these, so never leave them see-through
+       or dark before the engine takes over. */
+    html:has(#mobile-site),
+    html:has(#mobile-site) body {
+      background-color: #f6f6f4;
+      scrollbar-width: none;
+      overscroll-behavior: none;
+    }
+
+    /* Fixed to the bottom edge, which stops photos showing behind Safari's
+       address bar during development. */
+    html:has(#mobile-site) astro-dev-toolbar {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { mountMobileSite } from "../scripts/mobile-scroll";
+
+  // The engine only runs while the mobile layout is on screen, and is torn
+  // down before Astro's client router swaps the page out from under it.
+  const mobile = window.matchMedia("(max-width: 768px)");
+  let destroy: (() => void) | null = null;
+
+  function sync() {
+    const root = document.getElementById("mobile-site");
+    destroy?.();
+    destroy = root && mobile.matches ? mountMobileSite(root) : null;
+  }
+
+  mobile.addEventListener("change", sync);
+  document.addEventListener("astro:page-load", sync);
+  document.addEventListener("astro:before-swap", () => {
+    destroy?.();
+    destroy = null;
+  });
+</script>

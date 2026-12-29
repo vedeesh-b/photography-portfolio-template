@@ -2,6 +2,7 @@
 import Navigation from "../components/Navigation.astro";
 import Landing from "../components/Landing.astro";
 import BackgroundGrid from "../components/BackgroundGrid.astro";
+import MobileSite from "../components/MobileSite.astro";
 import Layout from "../layouts/Layout.astro";
 ---
 
@@ -9,7 +10,22 @@ import Layout from "../layouts/Layout.astro";
   title="Vedeesh Bali | Photography Portfolio"
   description="Photography portfolio of Vedeesh Bali, covering nature, sport, and travel images shot across the UK, Europe, and Asia."
 >
-  <BackgroundGrid />
-  <Navigation />
-  <Landing />
+  <div class="desktop-site">
+    <BackgroundGrid />
+    <Navigation />
+    <Landing />
+  </div>
+  <MobileSite />
 </Layout>
+
+<style>
+  .desktop-site {
+    display: contents;
+  }
+
+  @media (max-width: 768px) {
+    .desktop-site {
+      display: none;
+    }
+  }
+</style>

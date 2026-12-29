@@ -31,7 +31,7 @@ const blocks = Array.from(
           <Image
             src={image.data.url}
             alt={image.data.alt}
-            loading="eager"
+            loading="lazy"
             decoding="async"
             width={360}
             height={480}
@@ -184,6 +184,12 @@ const blocks = Array.from(
 
     function animate(now: number) {
       if (destroyed) return;
+
+      // Hidden on phones, where MobileSite takes over.
+      if (!grid.clientWidth) {
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
 
       const columnPitch = grid.clientWidth / columns;
       const rowPitch = grid.clientHeight / rows;
